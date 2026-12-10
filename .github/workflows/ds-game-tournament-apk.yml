@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'DS-GAME-TOURNAMENT/**'
+      - '.github/workflows/ds-game-tournament-apk.yml'
 
 jobs:
   build-debug-apk:
