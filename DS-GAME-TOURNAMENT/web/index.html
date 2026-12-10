@@ -18,14 +18,14 @@
 <script>
 const $=id=>document.getElementById(id);
 const fresh={tournament:null,players:[],rounds:[],pins:{admin:"1234",panitia:"2222"},role:"admin"};
-let data={...fresh,...JSON.parse(localStorage.getItem("dsgt_offline")||"{}")};let role=data.role||"admin";
+let data={...fresh,...JSON.parse(localStorage.getItem("dsgt_offline")||"{}")};let role="panitia";
 function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))}
 function persist(){data.role=role;localStorage.setItem("dsgt_offline",JSON.stringify(data));render()}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function show(id){document.querySelectorAll(".view").forEach(x=>x.classList.add("hidden"));$(id).classList.remove("hidden");render()}
 function switchRole(){let r=role==="admin"?"panitia":"admin";let pin=prompt("Masukkan PIN "+(r==="admin"?"Admin":"Panitia"));if(pin===null)return;if(pin!==data.pins[r])return alert("PIN salah.");role=r;persist();alert("Peran aktif: "+r.toUpperCase())}
 function applyRole(){ $("roleLabel").textContent=role.toUpperCase();document.querySelectorAll(".adminOnly").forEach(x=>x.classList.toggle("hidden",role!=="admin"))}
-function savePins(){let a=$("adminPin").value,p=$("staffPin").value;if(a.length<4||p.length<4)return alert("PIN minimal 4 digit.");data.pins={admin:a,panitia:p};$("adminPin").value=$("staffPin").value="";persist();alert("PIN disimpan di perangkat ini.")}
+function savePins(){if(role!=="admin")return alert("Hanya Admin yang boleh mengubah PIN.");let a=$("adminPin").value,p=$("staffPin").value;if(a.length<4||p.length<4)return alert("PIN minimal 4 digit.");data.pins={admin:a,panitia:p};$("adminPin").value=$("staffPin").value="";persist();alert("PIN disimpan di perangkat ini.")}
 function saveTournament(){if(role!=="admin")return alert("Hanya Admin.");let name=$("tName").value.trim();if(!name)return alert("Isi nama turnamen.");if(data.tournament&&!confirm("Ganti turnamen akan menghapus peserta dan bagan lama. Lanjutkan?"))return;data.tournament={name,game:$("tGame").value,date:$("tDate").value,set:$("tSet").value,prize:+$("tPrize").value||0};data.players=[];data.rounds=[];persist();show("players")}
 function addPlayer(){let n=$("pName").value.trim();if(!n)return;if(!data.tournament)return alert("Buat turnamen terlebih dahulu.");if(data.rounds.length)return alert("Bagan sudah dibuat. Buat turnamen baru untuk mengganti peserta.");if(data.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))return alert("Nama peserta sudah terdaftar.");data.players.push({id:uid(),name:n});$("pName").value="";persist()}
 function removePlayer(id){if(role!=="admin")return alert("Hanya Admin yang boleh menghapus peserta.");if(data.rounds.length)return alert("Bagan sudah dibuat.");if(!confirm("Hapus peserta ini?"))return;data.players=data.players.filter(p=>p.id!==id);persist()}
