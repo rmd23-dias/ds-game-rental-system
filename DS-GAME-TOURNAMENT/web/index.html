@@ -78,6 +78,7 @@ function syncDouble(){
  d.lb.forEach(r=>r.forEach(m=>syncDoubleMatch(m)));
  syncDoubleMatch(d.gf);
  if(d.gf.done&&d.gf.winner&&d.gf.winner.id===d.gf.b?.id&&!d.reset){d.reset={id:uid(),a:d.gf.a,b:d.gf.b,sa:0,sb:0,winner:null,done:false};}
+ if(!(d.gf.done&&d.gf.winner&&d.gf.winner.id===d.gf.b?.id))d.reset=null;
  if(d.reset){let a=d.gf.a,b=d.gf.b;if((d.reset.a?.id||null)!==(a?.id||null)||(d.reset.b?.id||null)!==(b?.id||null)){d.reset.a=a;d.reset.b=b;d.reset.sa=0;d.reset.sb=0;d.reset.winner=null;d.reset.done=false}}
 }
 function needWins(){return data.tournament?.set==="Best of 5"?3:2}
@@ -93,16 +94,16 @@ function enterScore(ref,side){
  persist()
 }
 function resolveMatch(ref){if(ref.kind==="single")return data.rounds[ref.ri]?.[ref.mi];if(ref.kind==="rr")return data.rr[ref.mi];if(ref.kind==="wb")return data.double?.wb[ref.ri]?.[ref.mi];if(ref.kind==="lb")return data.double?.lb[ref.ri]?.[ref.mi];if(ref.kind==="gf")return data.double?.gf;if(ref.kind==="reset")return data.double?.reset;return null}
-function roundName(r){if(r.length===1)return "Final";if(r.length===2)return "Semifinal";if(r.length===4)return "Perempat Final";return "Babak "+r.length}
+function roundName(r){if(r.length===1)return "Final";if(r.length===2)return "Semifinal";if(r.length===4)return "Perempat Final";if(r.length===8)return "16 Besar";if(r.length===16)return "32 Besar";return "Babak "+r.length}
 function card(m,ref){return '<div class="match"><small>'+esc(m.label||"Match")+'</small><div class="team '+(m.winner?.id===m.a?.id?"winner":"")+'"><span>'+esc(m.a?.name||"Menunggu")+'</span><b>'+m.sa+'</b></div><div class="team '+(m.winner?.id===m.b?.id?"winner":"")+'"><span>'+esc(m.b?.name||"Menunggu")+'</span><b>'+m.sb+'</b></div>'+(m.a&&m.b?'<div class="row"><button onclick="enterScore('+JSON.stringify(ref).replace(/"/g,"&quot;")+',\'a\')">Skor A</button><button onclick="enterScore('+JSON.stringify(ref).replace(/"/g,"&quot;")+',\'b\')">Skor B</button></div>':"")+(m.done?'<small class="winner">Menang: '+esc(m.winner?.name)+'</small>':"")+'</div>'}
 function standings(){
  let rows=data.players.map(p=>({p,played:0,w:0,l:0,for:0,against:0,points:0}));
  data.rr.forEach(m=>{if(!m.done)return;let a=rows.find(x=>x.p.id===m.a.id),b=rows.find(x=>x.p.id===m.b.id);a.played++;b.played++;a.for+=m.sa;a.against+=m.sb;b.for+=m.sb;b.against+=m.sa;if(m.winner.id===a.p.id){a.w++;b.l++;a.points+=3}else{b.w++;a.l++;b.points+=3}});
  rows.forEach(x=>x.diff=x.for-x.against);
- rows.sort((a,b)=>b.points-a.points||b.diff-a.diff||b.for-a.for||a.p.name.localeCompare(b.p.name));
+ rows.sort((a,b)=>{let v=b.points-a.points||b.diff-a.diff||b.for-a.for;if(v)return v;let h=data.rr.find(m=>m.done&&((m.a.id===a.p.id&&m.b.id===b.p.id)||(m.a.id===b.p.id&&m.b.id===a.p.id)));if(h)return h.winner.id===a.p.id?-1:1;return a.p.name.localeCompare(b.p.name)});
  return rows
 }
-function rrChampion(rows){if(!data.rr.length||data.rr.some(m=>!m.done))return null;let a=rows[0],b=rows[1];if(!b)return a;if(a.points===b.points&&a.diff===b.diff&&a.for===b.for)return null;return a}
+function rrChampion(rows){if(!data.rr.length||data.rr.some(m=>!m.done))return null;let a=rows[0],b=rows[1];if(!b)return a;let tied=rows.filter(x=>x.points===a.points&&x.diff===a.diff&&x.for===a.for);if(tied.length===1)return a;if(tied.length===2){let h=data.rr.find(m=>m.done&&((m.a.id===a.p.id&&m.b.id===b.p.id)||(m.a.id===b.p.id&&m.b.id===a.p.id)));if(h)return rows.find(x=>x.p.id===h.winner.id)}return null}
 function render(){
  applyRole();let all=data.rounds.flat().concat(data.double?[...data.double.wb.flat(),...data.double.lb.flat(),data.double.gf,...(data.double.reset?[data.double.reset]:[])]:[],data.rr);
  $("countPlayers").textContent=data.players.length;$("countMatches").textContent=all.length;$("countDone").textContent=all.filter(x=>x.done).length;
@@ -140,5 +141,6 @@ function download(name,body,type){let a=document.createElement("a"),u=URL.create
 function backup(){let copy=JSON.parse(JSON.stringify(data));delete copy.pins;copy.exportedAt=new Date().toISOString();download("DS-GAME-TOURNAMENT-backup.json",JSON.stringify(copy,null,2),"application/json")}
 function restore(e){if(role!=="admin"){e.target.value="";return alert("Hanya Admin yang boleh memulihkan cadangan.")}let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.players)||!Array.isArray(d.rounds)||(!d.tournament&&d.players.length))throw Error();if(!confirm("Pulihkan cadangan? Data saat ini akan diganti."))return;let savedPins=data.pins;data={...fresh,...d,pins:savedPins,rr:Array.isArray(d.rr)?d.rr:[]};role="admin";persist();alert("Cadangan berhasil dipulihkan. PIN perangkat tetap dipertahankan.")}catch(err){alert("File cadangan tidak valid.")}finally{e.target.value=""}};r.readAsText(f)}
 function exportCSV(){let rows=[["Format","Babak","Match","Pemain A","Skor A","Pemain B","Skor B","Pemenang"]];if(data.tournament?.format==="roundrobin")data.rr.forEach((m,i)=>rows.push(["Round Robin",1,i+1,m.a?.name||"",m.sa,m.b?.name||"",m.sb,m.winner?.name||""]));else{let groups=data.tournament?.format==="double"?[["Winners",data.double?.wb||[]],["Losers",data.double?.lb||[]]]:[["Single",data.rounds]];groups.forEach(([name,rs])=>rs.forEach((r,i)=>r.forEach((m,j)=>rows.push([name,i+1,j+1,m.a?.name||"",m.sa,m.b?.name||"",m.sb,m.winner?.name||""]))));}download("hasil-turnamen.csv",rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv")}
+if(data.tournament){if(!data.tournament.format)data.tournament.format="single";if(data.tournament.format==="single"&&data.rounds.length&&data.rounds.at(-1).length>1){while(data.rounds.at(-1).length>1){let prev=data.rounds.at(-1),next=[];for(let i=0;i<prev.length;i+=2)next.push(match(null,null));data.rounds.push(next)}syncSingle();localStorage.setItem("dsgt_offline",JSON.stringify({...data,role}))}}
 render();
 </script></body></html>
