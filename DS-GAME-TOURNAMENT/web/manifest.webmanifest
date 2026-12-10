@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "DS Tournament",
+  "short_name": "DS Tournament",
+  "description": "Aplikasi pengelola turnamen DS Tournament oleh DSgame - RMD.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070a11",
+  "theme_color": "#090d16",
+  "categories": [
+    "sports",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "./icons/ds-tournament.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
