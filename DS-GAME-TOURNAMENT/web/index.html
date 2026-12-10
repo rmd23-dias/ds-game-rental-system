@@ -8,7 +8,7 @@
 <main id="app"><section class="hero"><div class="blue">COMPETITIVE EVENT MANAGER</div><h1>TOURNAMENT<br><span class="blue">CONTROL CENTER</span></h1><p class="muted">Satu HP • Offline • Data tersimpan di perangkat</p><div class="row"><div class="stat"><strong id="countPlayers">0</strong><small>Peserta</small></div><div class="stat"><strong id="countMatches">0</strong><small>Pertandingan</small></div><div class="stat"><strong id="countDone">0</strong><small>Selesai</small></div></div></section>
 <nav><button onclick="show('home')">Ringkasan</button><button onclick="show('setup')" class="adminOnly">Turnamen</button><button onclick="show('players')">Peserta</button><button onclick="show('bracket')">Bagan & Skor</button><button onclick="show('results')">Hasil</button><button onclick="show('settings')" class="adminOnly">Pengaturan PIN</button></nav>
 <section id="home" class="panel view"><h2>Turnamen aktif</h2><div id="summary" class="muted">Belum ada turnamen.</div><div class="row"><button class="primary adminOnly" onclick="show('setup')">Buat turnamen</button><button onclick="backup()">Cadangkan JSON</button><button onclick="document.getElementById('restoreFile').click()">Pulihkan JSON</button><input id="restoreFile" type="file" accept="application/json" class="hidden" onchange="restore(event)"></div></section>
-<section id="setup" class="panel view hidden"><h2>Pengaturan turnamen</h2><div class="grid"><div><label>Nama turnamen</label><input id="tName" placeholder="DS GAME PES CUP"></div><div><label>Game</label><select id="tGame"><option>eFootball / PES</option><option>EA SPORTS FC</option><option>Tekken</option><option>Mortal Kombat</option><option>Game lainnya</option></select></div><div><label>Tanggal</label><input id="tDate" type="date"></div><div><label>Format</label><select id="tFormat"><option>Single Elimination</option></select></div><div><label>Format set</label><select id="tSet"><option>Best of 3</option><option>Best of 5</option></select></div><div><label>Hadiah juara 1 (Rp)</label><input id="tPrize" type="number" min="0"></div></div><p class="muted">Versi awal mendukung bagan gugur otomatis. Pastikan peserta benar sebelum membuat bagan.</p><button class="primary" onclick="saveTournament()">Simpan turnamen</button></section>
+<section id="setup" class="panel view hidden"><h2>Pengaturan turnamen</h2><div class="grid"><div><label>Nama turnamen</label><input id="tName" placeholder="DS GAME PES CUP"></div><div><label>Game</label><select id="tGame"><option>eFootball / PES</option><option>EA SPORTS FC</option><option>Tekken</option><option>Mortal Kombat</option><option>Game lainnya</option></select></div><div><label>Tanggal</label><input id="tDate" type="date"></div><div><label>Format</label><select id="tFormat"><option value="single">Single Elimination</option><option value="double">Double Elimination</option><option value="roundrobin">Round Robin</option></select></div><div><label>Format set</label><select id="tSet"><option>Best of 3</option><option>Best of 5</option></select></div><div><label>Hadiah juara 1 (Rp)</label><input id="tPrize" type="number" min="0"></div></div><p class="muted">Versi awal mendukung bagan gugur otomatis. Pastikan peserta benar sebelum membuat bagan.</p><button class="primary" onclick="saveTournament()">Simpan turnamen</button></section>
 <section id="players" class="panel view hidden"><h2>Peserta</h2><div class="row"><div style="flex:1"><label>Nama peserta</label><input id="pName" placeholder="Nama pemain"></div><button class="primary" onclick="addPlayer()">Tambah</button></div><div id="playerList" class="list"></div><button class="primary adminOnly" onclick="makeBracket()">Buat bagan otomatis</button></section>
 <section id="bracket" class="panel view hidden"><h2>Bagan pertandingan</h2><div id="bracketView" class="bracket muted">Bagan belum dibuat.</div></section>
 <section id="results" class="panel view hidden"><h2>Hasil turnamen</h2><div id="resultView" class="muted">Belum ada hasil.</div><button onclick="exportCSV()">Unduh hasil CSV</button></section>
@@ -17,33 +17,128 @@
 <div id="tv" class="hidden"><div class="row" style="justify-content:space-between"><div><div class="sub">DS GAME • TOURNAMENT DISPLAY</div><div id="tvTitle" class="tvtitle">TOURNAMENT</div></div><button onclick="closeTV()">TUTUP ✕</button></div><div id="tvBody"></div><footer>DS Tournamen • DSgame - RMD</footer></div><footer>DS Tournamen • OFFLINE<br>Dibuat oleh DSgame - RMD</footer>
 <script>
 const $=id=>document.getElementById(id);
-const fresh={tournament:null,players:[],rounds:[],pins:{admin:"1234",panitia:"2222"},role:"admin"};
-let data={...fresh,...JSON.parse(localStorage.getItem("dsgt_offline")||"{}")};let role="panitia";
+const fresh={tournament:null,players:[],rounds:[],double:null,rr:[],pins:{admin:"1234",panitia:"2222"},role:"admin"};
+let data={...fresh,...JSON.parse(localStorage.getItem("dsgt_offline")||"{}")};
+if(!Array.isArray(data.rounds))data.rounds=[];
+if(!Array.isArray(data.rr))data.rr=[];
+let role="panitia";
 function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))}
 function persist(){data.role=role;localStorage.setItem("dsgt_offline",JSON.stringify(data));render()}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function show(id){document.querySelectorAll(".view").forEach(x=>x.classList.add("hidden"));$(id).classList.remove("hidden");render()}
 function switchRole(){let r=role==="admin"?"panitia":"admin";let pin=prompt("Masukkan PIN "+(r==="admin"?"Admin":"Panitia"));if(pin===null)return;if(pin!==data.pins[r])return alert("PIN salah.");role=r;persist();alert("Peran aktif: "+r.toUpperCase())}
-function applyRole(){ $("roleLabel").textContent=role.toUpperCase();document.querySelectorAll(".adminOnly").forEach(x=>x.classList.toggle("hidden",role!=="admin"))}
+function applyRole(){$("roleLabel").textContent=role.toUpperCase();document.querySelectorAll(".adminOnly").forEach(x=>x.classList.toggle("hidden",role!=="admin"))}
 function savePins(){if(role!=="admin")return alert("Hanya Admin yang boleh mengubah PIN.");let a=$("adminPin").value,p=$("staffPin").value;if(a.length<4||p.length<4)return alert("PIN minimal 4 digit.");data.pins={admin:a,panitia:p};$("adminPin").value=$("staffPin").value="";persist();alert("PIN disimpan di perangkat ini.")}
-function saveTournament(){if(role!=="admin")return alert("Hanya Admin.");let name=$("tName").value.trim();if(!name)return alert("Isi nama turnamen.");if(data.tournament&&!confirm("Ganti turnamen akan menghapus peserta dan bagan lama. Lanjutkan?"))return;data.tournament={name,game:$("tGame").value,date:$("tDate").value,set:$("tSet").value,prize:+$("tPrize").value||0};data.players=[];data.rounds=[];persist();show("players")}
-function addPlayer(){let n=$("pName").value.trim();if(!n)return;if(!data.tournament)return alert("Buat turnamen terlebih dahulu.");if(data.rounds.length)return alert("Bagan sudah dibuat. Buat turnamen baru untuk mengganti peserta.");if(data.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))return alert("Nama peserta sudah terdaftar.");data.players.push({id:uid(),name:n});$("pName").value="";persist()}
-function removePlayer(id){if(role!=="admin")return alert("Hanya Admin yang boleh menghapus peserta.");if(data.rounds.length)return alert("Bagan sudah dibuat.");if(!confirm("Hapus peserta ini?"))return;data.players=data.players.filter(p=>p.id!==id);persist()}
-function makeBracket(){if(role!=="admin")return alert("Hanya Admin yang membuat bagan.");if(!data.tournament||data.players.length<2)return alert("Buat turnamen dan masukkan minimal 2 peserta.");if(data.rounds.length&&!confirm("Buat ulang bagan? Semua skor lama akan dihapus."))return;let a=[...data.players].sort(()=>Math.random()-.5),size=2**Math.ceil(Math.log2(a.length));while(a.length<size)a.push(null);let first=[];for(let i=0;i<size;i+=2)first.push({id:uid(),a:a[i],b:a[i+1],sa:0,sb:0,winner:null,done:false});data.rounds=[first];advance();persist();show("bracket")}
-function advance(){let r=data.rounds.at(-1);if(!r)return;while(r.length>1){r.forEach(m=>{if(m.a&&!m.b){m.winner=m.a;m.done=true}else if(m.b&&!m.a){m.winner=m.b;m.done=true}});let next=[];for(let i=0;i<r.length;i+=2)next.push({id:uid(),a:null,b:null,sa:0,sb:0,winner:null,done:false});data.rounds.push(next);syncRounds();r=data.rounds.at(-1)}}
-function syncRounds(){for(let i=1;i<data.rounds.length;i++){data.rounds[i].forEach((m,j)=>{let a=data.rounds[i-1][j*2]?.winner||null,b=data.rounds[i-1][j*2+1]?.winner||null;let changed=(m.a?.id||null)!==(a?.id||null)||(m.b?.id||null)!==(b?.id||null);if(changed){m.sa=0;m.sb=0;m.winner=null;m.done=false}m.a=a;m.b=b;if(a&&!b){m.winner=a;m.done=true}else if(b&&!a){m.winner=b;m.done=true}else if(!a&&!b){m.winner=null;m.done=false}else if(m.winner&&m.winner.id!==a.id&&m.winner.id!==b.id){m.winner=null;m.done=false;m.sa=0;m.sb=0}})}}
-function enterScore(ri,mi,side){if(role!=="admin"&&role!=="panitia")return alert("Akses ditolak.");let m=data.rounds[ri][mi];if(!m.a||!m.b)return;let need=data.tournament.set==="Best of 5"?3:2;let old=side==="a"?m.sa:m.sb,v=prompt("Masukkan jumlah set menang untuk "+(side==="a"?m.a.name:m.b.name)+" (0 sampai "+need+")",old);if(v===null)return;let n=Number(v);if(!Number.isInteger(n)||n<0||n>need)return alert("Skor harus angka bulat 0 sampai "+need+".");let sa=side==="a"?n:m.sa,sb=side==="b"?n:m.sb;if(sa===need&&sb===need)return alert("Skor kedua pemain tidak boleh sama-sama mencapai batas kemenangan.");if(side==="a")m.sa=n;else m.sb=n;if(m.sa===need){m.winner=m.a;m.done=true}else if(m.sb===need){m.winner=m.b;m.done=true}else{m.winner=null;m.done=false}syncRounds();persist()}
-function roundName(r){if(r.length===1)return "Final";if(r.length===2)return "Semifinal";if(r.length===4)return "Perempat Final";return "Babak "+r.length;}
-function render(){applyRole();let matches=data.rounds.flat();$("countPlayers").textContent=data.players.length;$("countMatches").textContent=matches.length;$("countDone").textContent=matches.filter(x=>x.done).length;let t=data.tournament;$("summary").innerHTML=t?"<h3>"+esc(t.name)+"</h3><p>"+esc(t.game)+" • "+esc(t.set)+" • "+esc(t.date||"Tanggal belum diatur")+"</p><p>"+data.players.length+" peserta</p>":"Belum ada turnamen.";
-$("playerList").innerHTML=data.players.map(p=>'<div class="person"><span>'+esc(p.name)+'</span><button class="danger" onclick="removePlayer(\''+p.id+'\')">Hapus</button></div>').join("")||'<p class="muted">Belum ada peserta.</p>';
-$("bracketView").innerHTML=data.rounds.length?data.rounds.map((r,ri)=>'<div class="round"><h3 class="blue">'+roundName(r)+'</h3>'+r.map((m,mi)=>'<div class="match"><small>Match '+(mi+1)+'</small><div class="team '+(m.winner?.id===m.a?.id?"winner":"")+'"><span>'+esc(m.a?.name||"BYE / TBD")+'</span><b>'+m.sa+'</b></div><div class="team '+(m.winner?.id===m.b?.id?"winner":"")+'"><span>'+esc(m.b?.name||"BYE / TBD")+'</span><b>'+m.sb+'</b></div>'+(m.a&&m.b?'<div class="row"><button onclick="enterScore('+ri+','+mi+',\'a\')">Skor A</button><button onclick="enterScore('+ri+','+mi+',\'b\')">Skor B</button></div>':"")+(m.done?'<small class="winner">Menang: '+esc(m.winner?.name)+'</small>':"")+'</div>').join("")+'</div>').join(""):"Bagan belum dibuat.";
-let f=data.rounds.at(-1)?.[0];$("resultView").innerHTML=f?.done?'<div class="stat"><small>JUARA 1</small><strong>🏆 '+esc(f.winner.name)+'</strong></div><p>Runner-up: '+esc((f.winner.id===f.a?.id?f.b:f.a)?.name||"-")+'</p>':"Juara tampil setelah final selesai.";renderTV()}
-function renderTV(){let t=data.tournament;$("tvTitle").textContent=t?.name||"DS GAME TOURNAMENT";$("tvBody").innerHTML='<h2 class="blue">'+esc(t?.game||"TOURNAMENT")+'</h2>'+data.rounds.map((r,i)=>'<h2 class="blue">'+roundName(r).toUpperCase()+'</h2>'+r.map(m=>'<div class="tvmatch">'+esc(m.a?.name||"BYE / TBD")+' <span class="score">'+m.sa+' : '+m.sb+'</span> '+esc(m.b?.name||"BYE / TBD")+(m.done?'<small class="winner"> • '+esc(m.winner.name)+'</small>':"")+'</div>').join("")).join("")}
+function saveTournament(){if(role!=="admin")return alert("Hanya Admin.");let name=$("tName").value.trim();if(!name)return alert("Isi nama turnamen.");if(data.tournament&&!confirm("Ganti turnamen akan menghapus peserta dan bagan lama. Lanjutkan?"))return;data.tournament={name,game:$("tGame").value,date:$("tDate").value,format:$("tFormat").value,set:$("tSet").value,prize:+$("tPrize").value||0};data.players=[];data.rounds=[];data.double=null;data.rr=[];persist();show("players")}
+function addPlayer(){let n=$("pName").value.trim();if(!n)return;if(!data.tournament)return alert("Buat turnamen terlebih dahulu.");if(hasBracket())return alert("Bagan sudah dibuat. Buat turnamen baru untuk mengganti peserta.");if(data.players.some(p=>p.name.toLowerCase()===n.toLowerCase()))return alert("Nama peserta sudah terdaftar.");data.players.push({id:uid(),name:n});$("pName").value="";persist()}
+function hasBracket(){return data.rounds.length>0||!!data.double||data.rr.length>0}
+function removePlayer(id){if(role!=="admin")return alert("Hanya Admin yang boleh menghapus peserta.");if(hasBracket())return alert("Bagan sudah dibuat.");if(!confirm("Hapus peserta ini?"))return;data.players=data.players.filter(p=>p.id!==id);persist()}
+function match(a,b,sa,sb){return {id:uid(),a:a||null,b:b||null,sa:sa||0,sb:sb||0,winner:null,done:false}}
+function source(type,ri,mi,outcome){return {type,ri,mi,outcome}}
+function makeBracket(){
+ if(role!=="admin")return alert("Hanya Admin yang membuat bagan.");
+ if(!data.tournament||data.players.length<2)return alert("Buat turnamen dan masukkan minimal 2 peserta.");
+ if(hasBracket()&&!confirm("Buat ulang bagan? Semua skor lama akan dihapus."))return;
+ let format=data.tournament.format||"single";
+ data.rounds=[];data.double=null;data.rr=[];
+ if(format==="roundrobin"){let ps=[...data.players];for(let i=0;i<ps.length;i++)for(let j=i+1;j<ps.length;j++)data.rr.push(match(ps[i],ps[j]));}
+ else if(format==="double"){buildDouble();}
+ else{let a=[...data.players].sort(()=>Math.random()-.5),size=2**Math.ceil(Math.log2(a.length));while(a.length<size)a.push(null);let first=[];for(let i=0;i<size;i+=2)first.push(match(a[i],a[i+1]));data.rounds=[first];advanceSingle();}
+ persist();show("bracket")
+}
+function advanceSingle(){let r=data.rounds[0];if(!r)return;r.forEach(m=>autoBye(m));while(r.length>1){let next=[];for(let i=0;i<r.length;i+=2)next.push(match(null,null));data.rounds.push(next);r=next;}syncSingle()}
+function autoBye(m){if(m.a&&!m.b){m.winner=m.a;m.done=true}else if(m.b&&!m.a){m.winner=m.b;m.done=true}}
+function syncSingle(){for(let i=0;i<data.rounds.length;i++){let r=data.rounds[i];r.forEach(m=>autoBye(m));if(i===0)continue;let prev=data.rounds[i-1];r.forEach((m,j)=>{let a=prev[j*2]?.winner||null,b=prev[j*2+1]?.winner||null;setParticipants(m,a,b)})}}
+function setParticipants(m,a,b){let changed=(m.a?.id||null)!==(a?.id||null)||(m.b?.id||null)!==(b?.id||null);if(changed){m.sa=0;m.sb=0;m.winner=null;m.done=false}m.a=a;m.b=b;autoBye(m);if(!a&&!b){m.winner=null;m.done=false}}
+function buildDouble(){
+ let size=2**Math.ceil(Math.log2(data.players.length)), entrants=[...data.players].sort(()=>Math.random()-.5);while(entrants.length<size)entrants.push(null);
+ let levels=Math.log2(size),wb=[];
+ for(let r=0;r<levels;r++){let count=size/2**(r+1),arr=[];for(let j=0;j<count;j++){arr.push({id:uid(),a:null,b:null,sa:0,sb:0,winner:null,done:false,srcA:r===0?null:source("wb",r-1,j*2,"winner"),srcB:r===0?null:source("wb",r-1,j*2+1,"winner")});if(r===0){arr[j].a=entrants[j*2];arr[j].b=entrants[j*2+1];autoBye(arr[j])}}wb.push(arr)}
+ let lb=[];
+ for(let k=1;k<levels;k++){
+  let count=size/2**(k+1),arr1=[];
+  for(let j=0;j<count;j++){
+   let sa=k===1?source("wb",0,j*2,"loser"):source("lb",lb.length-1,j*2,"winner");
+   let sb=k===1?source("wb",0,j*2+1,"loser"):source("lb",lb.length-1,j*2+1,"winner");
+   arr1.push({id:uid(),a:null,b:null,sa:0,sb:0,winner:null,done:false,srcA:sa,srcB:sb});
+  }
+  lb.push(arr1);
+  let arr2=[];
+  for(let j=0;j<count;j++)arr2.push({id:uid(),a:null,b:null,sa:0,sb:0,winner:null,done:false,srcA:source("lb",lb.length-1,j,"winner"),srcB:source("wb",k,j,"loser")});
+  lb.push(arr2);
+ }
+ data.double={wb,lb,gf:{id:uid(),a:null,b:null,sa:0,sb:0,winner:null,done:false,srcA:source("wb",levels-1,0,"winner"),srcB:levels===1?source("wb",0,0,"loser"):source("lb",lb.length-1,0,"winner")},reset:null};
+ syncDouble();
+}
+function getSource(s){if(!s)return null;let m=s.type==="wb"?data.double.wb[s.ri]?.[s.mi]:data.double.lb[s.ri]?.[s.mi];if(!m||!m.done)return null;if(s.outcome==="winner")return m.winner;return m.winner?.id===m.a?.id?m.b:m.a}
+function syncDoubleMatch(m){let a=getSource(m.srcA),b=getSource(m.srcB);setParticipants(m,a,b)}
+function syncDouble(){
+ let d=data.double;if(!d)return;
+ d.wb.forEach((r,ri)=>r.forEach((m,j)=>{if(ri>0)syncDoubleMatch(m);else autoBye(m)}));
+ d.lb.forEach(r=>r.forEach(m=>syncDoubleMatch(m)));
+ syncDoubleMatch(d.gf);
+ if(d.gf.done&&d.gf.winner&&d.gf.winner.id===d.gf.b?.id&&!d.reset){d.reset={id:uid(),a:d.gf.a,b:d.gf.b,sa:0,sb:0,winner:null,done:false};}
+ if(d.reset){let a=d.gf.a,b=d.gf.b;if((d.reset.a?.id||null)!==(a?.id||null)||(d.reset.b?.id||null)!==(b?.id||null)){d.reset.a=a;d.reset.b=b;d.reset.sa=0;d.reset.sb=0;d.reset.winner=null;d.reset.done=false}}
+}
+function needWins(){return data.tournament?.set==="Best of 5"?3:2}
+function enterScore(ref,side){
+ if(role!=="admin"&&role!=="panitia")return alert("Akses ditolak.");
+ let m=resolveMatch(ref);if(!m||!m.a||!m.b)return;
+ if(m.done&&!confirm("Pertandingan sudah selesai. Ubah skor? Pertandingan lanjutan yang terdampak akan diperbarui."))return;
+ let need=needWins(),old=side==="a"?m.sa:m.sb,v=prompt("Masukkan jumlah set menang untuk "+(side==="a"?m.a.name:m.b.name)+" (0 sampai "+need+")",old);
+ if(v===null)return;let n=Number(v);if(!Number.isInteger(n)||n<0||n>need)return alert("Skor harus angka bulat 0 sampai "+need+".");
+ let sa=side==="a"?n:m.sa,sb=side==="b"?n:m.sb;if(sa===need&&sb===need)return alert("Kedua pemain tidak boleh sama-sama mencapai batas kemenangan.");
+ m.sa=sa;m.sb=sb;m.winner=sa===need?m.a:(sb===need?m.b:null);m.done=!!m.winner;
+ if(data.tournament.format==="double")syncDouble();else if(data.tournament.format==="single")syncSingle();
+ persist()
+}
+function resolveMatch(ref){if(ref.kind==="single")return data.rounds[ref.ri]?.[ref.mi];if(ref.kind==="rr")return data.rr[ref.mi];if(ref.kind==="wb")return data.double?.wb[ref.ri]?.[ref.mi];if(ref.kind==="lb")return data.double?.lb[ref.ri]?.[ref.mi];if(ref.kind==="gf")return data.double?.gf;if(ref.kind==="reset")return data.double?.reset;return null}
+function roundName(r){if(r.length===1)return "Final";if(r.length===2)return "Semifinal";if(r.length===4)return "Perempat Final";return "Babak "+r.length}
+function card(m,ref){return '<div class="match"><small>'+esc(m.label||"Match")+'</small><div class="team '+(m.winner?.id===m.a?.id?"winner":"")+'"><span>'+esc(m.a?.name||"Menunggu")+'</span><b>'+m.sa+'</b></div><div class="team '+(m.winner?.id===m.b?.id?"winner":"")+'"><span>'+esc(m.b?.name||"Menunggu")+'</span><b>'+m.sb+'</b></div>'+(m.a&&m.b?'<div class="row"><button onclick="enterScore('+JSON.stringify(ref).replace(/"/g,"&quot;")+',\'a\')">Skor A</button><button onclick="enterScore('+JSON.stringify(ref).replace(/"/g,"&quot;")+',\'b\')">Skor B</button></div>':"")+(m.done?'<small class="winner">Menang: '+esc(m.winner?.name)+'</small>':"")+'</div>'}
+function standings(){
+ let rows=data.players.map(p=>({p,played:0,w:0,l:0,for:0,against:0,points:0}));
+ data.rr.forEach(m=>{if(!m.done)return;let a=rows.find(x=>x.p.id===m.a.id),b=rows.find(x=>x.p.id===m.b.id);a.played++;b.played++;a.for+=m.sa;a.against+=m.sb;b.for+=m.sb;b.against+=m.sa;if(m.winner.id===a.p.id){a.w++;b.l++;a.points+=3}else{b.w++;a.l++;b.points+=3}});
+ rows.forEach(x=>x.diff=x.for-x.against);
+ rows.sort((a,b)=>b.points-a.points||b.diff-a.diff||b.for-a.for||a.p.name.localeCompare(b.p.name));
+ return rows
+}
+function rrChampion(rows){if(!data.rr.length||data.rr.some(m=>!m.done))return null;let a=rows[0],b=rows[1];if(!b)return a;if(a.points===b.points&&a.diff===b.diff&&a.for===b.for)return null;return a}
+function render(){
+ applyRole();let all=data.rounds.flat().concat(data.double?[...data.double.wb.flat(),...data.double.lb.flat(),data.double.gf,...(data.double.reset?[data.double.reset]:[])]:[],data.rr);
+ $("countPlayers").textContent=data.players.length;$("countMatches").textContent=all.length;$("countDone").textContent=all.filter(x=>x.done).length;
+ let t=data.tournament;$("summary").innerHTML=t?"<h3>"+esc(t.name)+"</h3><p>"+esc(t.game)+" • "+esc(t.set)+" • "+esc(t.date||"Tanggal belum diatur")+"</p><p>Format: "+esc(({single:"Single Elimination",double:"Double Elimination",roundrobin:"Round Robin"})[t.format||"single"])+" • "+data.players.length+" peserta</p>":"Belum ada turnamen.";
+ $("playerList").innerHTML=data.players.map(p=>'<div class="person"><span>'+esc(p.name)+'</span><button class="danger" onclick="removePlayer(\''+p.id+'\')">Hapus</button></div>').join("")||'<p class="muted">Belum ada peserta.</p>';
+ let view="";
+ if(t?.format==="roundrobin"){
+  view='<div class="round"><h3 class="blue">ROUND ROBIN • SEMUA PESERTA BERTEMU</h3>'+data.rr.map((m,i)=>{m.label="Match "+(i+1);return card(m,{kind:"rr",mi:i})}).join("")+'</div>';
+  let rows=standings(),champ=rrChampion(rows);
+  view+='<div class="panel"><h3>Klasemen</h3><div class="list">'+rows.map((x,i)=>'<div class="person"><span>'+(i+1)+'. '+esc(x.p.name)+'<small> • Main '+x.played+' • Menang '+x.w+' • Kalah '+x.l+' • Selisih set '+x.diff+'</small></span><b>'+x.points+' pt</b></div>').join("")+'</div><small class="muted">Poin: menang 3, kalah 0. Urutan: poin, selisih set, jumlah set menang.</small></div>';
+  $("resultView").innerHTML=champ?'<div class="stat"><small>JUARA 1</small><strong>🏆 '+esc(champ.p.name)+'</strong></div>':(data.rr.length&&data.rr.every(m=>m.done)?"Peringkat teratas seri. Perlu pertandingan playoff untuk menentukan juara.":"Juara tampil setelah semua pertandingan selesai.");
+ }else if(t?.format==="double"&&data.double){
+  let d=data.double;
+  view+='<div class="round"><h3 class="blue">WINNERS BRACKET</h3>'+d.wb.map((r,ri)=>'<h4>'+roundName(r)+'</h4>'+r.map((m,mi)=>{m.label="WB "+(ri+1)+" • Match "+(mi+1);return card(m,{kind:"wb",ri,mi})}).join("")).join("")+'</div>';
+  view+='<div class="round"><h3 class="blue">LOSERS BRACKET</h3>'+d.lb.map((r,ri)=>'<h4>Losers Round '+(ri+1)+'</h4>'+r.map((m,mi)=>{m.label="LB "+(ri+1)+" • Match "+(mi+1);return card(m,{kind:"lb",ri,mi})}).join("")).join("")+'</div>';
+  d.gf.label="Grand Final";view+='<div class="round"><h3 class="blue">GRAND FINAL</h3>'+card(d.gf,{kind:"gf"})+(d.reset?'<h4>Reset Final (jika diperlukan)</h4>'+card(d.reset,{kind:"reset"}):"")+'</div>';
+  let champion=d.reset?.done?d.reset.winner:(d.gf.done&&d.gf.winner?.id===d.gf.a?.id?d.gf.winner:null);
+  $("resultView").innerHTML=champion?'<div class="stat"><small>JUARA 1</small><strong>🏆 '+esc(champion.name)+'</strong></div>':"Juara tampil setelah Grand Final selesai. Jika juara Losers Bracket menang Grand Final pertama, Reset Final wajib dimainkan.";
+ }else{
+  view=data.rounds.length?data.rounds.map((r,ri)=>'<div class="round"><h3 class="blue">'+roundName(r)+'</h3>'+r.map((m,mi)=>{m.label="Match "+(mi+1);return card(m,{kind:"single",ri,mi})}).join("")+'</div>').join(""):"Bagan belum dibuat.";
+  let f=data.rounds.at(-1)?.[0];$("resultView").innerHTML=f?.done?'<div class="stat"><small>JUARA 1</small><strong>🏆 '+esc(f.winner.name)+'</strong></div><p>Runner-up: '+esc((f.winner.id===f.a?.id?f.b:f.a)?.name||"-")+'</p>':"Juara tampil setelah final selesai.";
+ }
+ $("bracketView").innerHTML=view;
+ renderTV()
+}
+function renderTV(){
+ let t=data.tournament;$("tvTitle").textContent=t?.name||"DS GAME TOURNAMENT";let out="";
+ if(t?.format==="roundrobin"){out+='<h2 class="blue">ROUND ROBIN</h2>'+data.rr.map(m=>'<div class="tvmatch">'+esc(m.a?.name||"-")+' <span class="score">'+m.sa+' : '+m.sb+'</span> '+esc(m.b?.name||"-")+'</div>').join("");}
+ else if(t?.format==="double"&&data.double){let d=data.double;out+='<h2 class="blue">WINNERS BRACKET</h2>'+d.wb.flat().map(m=>'<div class="tvmatch">'+esc(m.a?.name||"Menunggu")+' <span class="score">'+m.sa+' : '+m.sb+'</span> '+esc(m.b?.name||"Menunggu")+'</div>').join("")+'<h2 class="blue">LOSERS BRACKET</h2>'+d.lb.flat().map(m=>'<div class="tvmatch">'+esc(m.a?.name||"Menunggu")+' <span class="score">'+m.sa+' : '+m.sb+'</span> '+esc(m.b?.name||"Menunggu")+'</div>').join("")+'<h2 class="blue">GRAND FINAL</h2><div class="tvmatch">'+esc(d.gf.a?.name||"Menunggu")+' <span class="score">'+d.gf.sa+' : '+d.gf.sb+'</span> '+esc(d.gf.b?.name||"Menunggu")+'</div>';}
+ else out+=data.rounds.map(r=>'<h2 class="blue">'+roundName(r).toUpperCase()+'</h2>'+r.map(m=>'<div class="tvmatch">'+esc(m.a?.name||"BYE / TBD")+' <span class="score">'+m.sa+' : '+m.sb+'</span> '+esc(m.b?.name||"BYE / TBD")+(m.done?'<small class="winner"> • '+esc(m.winner.name)+'</small>':"")+'</div>').join("")).join("");
+ $("tvBody").innerHTML=out
+}
 function openTV(){$("tv").classList.remove("hidden");renderTV()}function closeTV(){$("tv").classList.add("hidden")}
 function download(name,body,type){let a=document.createElement("a"),u=URL.createObjectURL(new Blob([body],{type}));a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
 function backup(){let copy=JSON.parse(JSON.stringify(data));delete copy.pins;copy.exportedAt=new Date().toISOString();download("DS-GAME-TOURNAMENT-backup.json",JSON.stringify(copy,null,2),"application/json")}
-function restore(e){if(role!=="admin"){e.target.value="";return alert("Hanya Admin yang boleh memulihkan cadangan.")}let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.players)||!Array.isArray(d.rounds)||(!d.tournament&&d.players.length))throw Error();if(!confirm("Pulihkan cadangan? Data saat ini akan diganti."))return;let savedPins=data.pins;data={...fresh,...d,pins:savedPins};role="admin";persist();alert("Cadangan berhasil dipulihkan. PIN perangkat tetap dipertahankan.")}catch(err){alert("File cadangan tidak valid.")}finally{e.target.value=""}};r.readAsText(f)}
-function exportCSV(){let rows=[["Babak","Match","Pemain A","Skor A","Pemain B","Skor B","Pemenang"]];data.rounds.forEach((r,i)=>r.forEach((m,j)=>rows.push([i+1,j+1,m.a?.name||"",m.sa,m.b?.name||"",m.sb,m.winner?.name||""])));download("hasil-turnamen.csv",rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv")}
-if(data.rounds.length&&data.rounds.at(-1)?.length>1){advance();localStorage.setItem("dsgt_offline",JSON.stringify({...data,role}));}
+function restore(e){if(role!=="admin"){e.target.value="";return alert("Hanya Admin yang boleh memulihkan cadangan.")}let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let d=JSON.parse(r.result);if(!d||!Array.isArray(d.players)||!Array.isArray(d.rounds)||(!d.tournament&&d.players.length))throw Error();if(!confirm("Pulihkan cadangan? Data saat ini akan diganti."))return;let savedPins=data.pins;data={...fresh,...d,pins:savedPins,rr:Array.isArray(d.rr)?d.rr:[]};role="admin";persist();alert("Cadangan berhasil dipulihkan. PIN perangkat tetap dipertahankan.")}catch(err){alert("File cadangan tidak valid.")}finally{e.target.value=""}};r.readAsText(f)}
+function exportCSV(){let rows=[["Format","Babak","Match","Pemain A","Skor A","Pemain B","Skor B","Pemenang"]];if(data.tournament?.format==="roundrobin")data.rr.forEach((m,i)=>rows.push(["Round Robin",1,i+1,m.a?.name||"",m.sa,m.b?.name||"",m.sb,m.winner?.name||""]));else{let groups=data.tournament?.format==="double"?[["Winners",data.double?.wb||[]],["Losers",data.double?.lb||[]]]:[["Single",data.rounds]];groups.forEach(([name,rs])=>rs.forEach((r,i)=>r.forEach((m,j)=>rows.push([name,i+1,j+1,m.a?.name||"",m.sa,m.b?.name||"",m.sb,m.winner?.name||""]))));}download("hasil-turnamen.csv",rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\n"),"text/csv")}
 render();
 </script></body></html>
