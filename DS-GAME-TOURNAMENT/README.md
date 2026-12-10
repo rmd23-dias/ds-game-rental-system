@@ -21,7 +21,8 @@ Aplikasi turnamen untuk **satu HP Android**. Setelah APK terpasang, fitur inti b
 - Penyimpanan lokal browser/WebView; tidak memakai layanan cloud.
 
 ## Struktur
-- `web/index.html` — aplikasi offline.
+- `web/index.html` — aplikasi turnamen versi web.
+- `web/manifest.webmanifest`, `web/sw.js`, dan `web/icons/` — dukungan instalasi PWA dan cache offline setelah kunjungan pertama.
 - `android/` — proyek Android Studio berbasis WebView.
 - `.github/workflows/ds-game-tournament-apk.yml` — workflow untuk membangun debug APK di GitHub Actions.
 
