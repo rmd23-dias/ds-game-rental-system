@@ -19,7 +19,8 @@
 const $=id=>document.getElementById(id);
 const fresh={tournament:null,players:[],rounds:[],pins:{admin:"1234",panitia:"2222"},role:"admin"};
 let data={...fresh,...JSON.parse(localStorage.getItem("dsgt_offline")||"{}")};let role=data.role||"admin";
-function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))}\nfunction persist(){data.role=role;localStorage.setItem("dsgt_offline",JSON.stringify(data));render()}
+function uid(){return (globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():("id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2))}
+function persist(){data.role=role;localStorage.setItem("dsgt_offline",JSON.stringify(data));render()}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function show(id){document.querySelectorAll(".view").forEach(x=>x.classList.add("hidden"));$(id).classList.remove("hidden");render()}
 function switchRole(){let r=role==="admin"?"panitia":"admin";let pin=prompt("Masukkan PIN "+(r==="admin"?"Admin":"Panitia"));if(pin===null)return;if(pin!==data.pins[r])return alert("PIN salah.");role=r;persist();alert("Peran aktif: "+r.toUpperCase())}
