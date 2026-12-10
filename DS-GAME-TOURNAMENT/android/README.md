@@ -33,4 +33,4 @@ The workflow compiles a debug APK. It is not a Play Store release build and is n
 - Export and restore a JSON backup.
 - Mirror the display to a TV and check readability.
 
-The project source has not yet been confirmed by a successful GitHub Actions build or a physical-device test. Do not treat the APK as production-ready until the checklist has been completed.
+The project source has not yet been confirmed by a successful GitHub Actions build or a physical-device test. Do not treat the APK as production-ready until the checklist has been completed. The workflow uses the Android SDK platform-tools package; it does not install the deprecated SDK tools package.
